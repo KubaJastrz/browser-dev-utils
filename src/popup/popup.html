@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Browser Dev Utils</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Rendering</h1>
+      <button type="button" id="reset" class="link">Reset</button>
+    </header>
+
+    <form id="settings">
+      <fieldset>
+        <legend>Color scheme <code>prefers-color-scheme</code></legend>
+        <div class="segmented">
+          <label><input type="radio" name="colorScheme" value="system" /><span>System</span></label>
+          <label><input type="radio" name="colorScheme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="colorScheme" value="dark" /><span>Dark</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Motion <code>prefers-reduced-motion</code></legend>
+        <div class="segmented">
+          <label><input type="radio" name="reducedMotion" value="system" /><span>System</span></label>
+          <label><input type="radio" name="reducedMotion" value="reduce" /><span>Reduce</span></label>
+          <label title="no-preference"><input type="radio" name="reducedMotion" value="no-preference" /><span>Allow</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Color vision <span class="hint">red-green deficiency</span></legend>
+        <div class="segmented">
+          <label><input type="radio" name="colorVision" value="none" /><span>Normal</span></label>
+          <label title="Protanopia: no red cones"><input type="radio" name="colorVision" value="protanopia" /><span>Protanopia</span></label>
+          <label title="Deuteranopia: no green cones"><input type="radio" name="colorVision" value="deuteranopia" /><span>Deuteranopia</span></label>
+        </div>
+      </fieldset>
+
+      <label class="switch-row">
+        <span>Grayscale</span>
+        <input type="checkbox" name="grayscale" role="switch" />
+      </label>
+    </form>
+
+    <footer>Applies to all tabs and is kept across reloads.</footer>
+  </body>
+</html>
