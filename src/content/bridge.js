@@ -18,7 +18,7 @@
   const REPLACES_ATTR = 'data-bdu-replaces';
   const FILTER_STYLE_ID = 'browser-dev-utils-filter-style';
   const FILTER_SVG_ID = 'browser-dev-utils-filter-svg';
-  const HAS_FEATURE = /prefers-(?:color-scheme|reduced-motion)/i;
+  const HAS_FEATURE = /prefers-(?:color-scheme|reduced-motion)|color-scheme\s*:/i;
 
   // Machado, Oliveira & Fernandes (2009), severity 1.0. These matrices are for
   // linear RGB, which is feColorMatrix's default color-interpolation-filters.
