@@ -36,6 +36,8 @@ There is no build step. After you edit a file, click the reload button on the ex
 - `<picture><source media>`.
 - `window.matchMedia()`, including `change` events when an override changes.
 
+**`color-scheme`.** Sites that use `color-scheme: light dark` with `light-dark()` (MDN, for example) follow the browser's real preference, not a media query. For the color scheme override, the page script rewrites each `color-scheme` declaration that lists both `light` and `dark` (and `<meta name="color-scheme">`) to the forced value. Declarations for a single scheme, or with `only`, are the page's own choice and stay as they are. Turning the override off restores the original values.
+
 The page script cannot read cross-origin stylesheets. The service worker fetches them without credentials (`text/css` only), and the bridge inserts a readable copy after the `<link>`. This happens only for sheets that contain the features.
 
 **Color vision and grayscale.** These use a CSS `filter` on `<html>`, in the top frame only. Color vision uses an SVG `feColorMatrix` with the Machado et al. (2009) matrices, which DevTools also uses.
@@ -43,6 +45,6 @@ The page script cannot read cross-origin stylesheets. The service worker fetches
 ## Limitations
 
 - Settings load asynchronously, so a script that reads `matchMedia` very early can see the real value first. It then gets a `change` event.
-- Native UI that follows the OS theme (scrollbars, form controls on pages with `color-scheme: light dark`) is not overridden.
+- `color-scheme` set in an inline `style` attribute is not rewritten.
 - Declarative shadow DOM (`<template shadowrootmode>`) and cross-origin stylesheets inside shadow roots are not rewritten.
 - The extension cannot run on `chrome://` pages or the Chrome Web Store.

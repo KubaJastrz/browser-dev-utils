@@ -4,7 +4,10 @@
 //  - every media query in the page's CSSOM that tests one of these features is
 //    rewritten so that it evaluates as if the forced value were the real one;
 //  - window.matchMedia() is wrapped the same way, and fires `change` when the override changes;
-//  - <picture><source media> attributes are rewritten too.
+//  - <picture><source media> attributes are rewritten too;
+//  - `color-scheme: light dark` (CSS declarations and <meta name="color-scheme">) is
+//    pinned to the forced scheme, because light-dark() and the browser's own UI
+//    follow that property instead of a media query.
 //
 // Rewriting trick: each feature has exactly two values. A test that should be true
 // becomes `(feature: <real value>)`, one that should be false becomes
@@ -82,9 +85,42 @@
     state.applied = list.mediaText;
   }
 
+  // Rule -> { orig, applied, priority } for `color-scheme` declarations, tracked like mediaState.
+  const schemeState = new WeakMap();
+
+  // A page that supports both schemes (`color-scheme: light dark`) gets the one the
+  // user's preference picks. Pinning the keyword to the forced value has the same
+  // effect, and drives light-dark() and native UI. A single scheme, or `only`, is
+  // the page's own choice and is left alone.
+  function forceScheme(value) {
+    const forced = overrides.colorScheme;
+    if (forced === 'system') return value;
+    const words = value.toLowerCase().split(/\s+/);
+    if (words.includes('only') || !words.includes('light') || !words.includes('dark')) return value;
+    return forced;
+  }
+
+  function applyColorScheme(rule) {
+    const style = rule.style;
+    if (!style?.getPropertyValue) return;
+    const current = style.getPropertyValue('color-scheme');
+    let state = schemeState.get(rule);
+    if (!state && !current) return;
+    if (!state || current !== state.applied) {
+      state = { orig: current, applied: current, priority: style.getPropertyPriority('color-scheme') };
+      schemeState.set(rule, state);
+    }
+    const next = forceScheme(state.orig);
+    if (next === state.applied) return;
+    if (next) style.setProperty('color-scheme', next, state.priority);
+    else style.removeProperty('color-scheme');
+    state.applied = style.getPropertyValue('color-scheme');
+  }
+
   function walkRules(rules) {
     for (const rule of rules) {
       if (rule.media) applyMedia(rule.media); // CSSMediaRule, CSSImportRule
+      if (rule.style && rule.selectorText !== undefined) applyColorScheme(rule); // CSSStyleRule
       if (rule.styleSheet) processSheet(rule.styleSheet); // CSSImportRule
       if (rule.cssRules) walkRules(rule.cssRules); // grouping rules, nested style rules
     }
@@ -128,6 +164,22 @@
     if (source.getAttribute('media') !== next) source.setAttribute('media', next);
   }
 
+  // <meta name="color-scheme"> is the page's default for the root element.
+  const metaState = new WeakMap(); // meta -> { orig, applied }
+
+  function processMeta(meta) {
+    const current = meta.getAttribute('content') ?? '';
+    let state = metaState.get(meta);
+    if (!state || current !== state.applied) {
+      state = { orig: current, applied: current };
+      metaState.set(meta, state);
+    }
+    const next = forceScheme(state.orig);
+    if (next === state.applied) return;
+    meta.setAttribute('content', next);
+    state.applied = next;
+  }
+
   // ---------------------------------------------------------- roots & scans
 
   // The document plus every shadow root created after we started (open or closed).
@@ -146,6 +198,7 @@
     for (const sheet of root.styleSheets) processSheet(sheet);
     for (const sheet of root.adoptedStyleSheets ?? []) processSheet(sheet);
     for (const source of root.querySelectorAll('picture > source[media]')) processSource(source);
+    if (root === document) for (const meta of root.querySelectorAll('meta[name="color-scheme" i]')) processMeta(meta);
   }
 
   let fullScanQueued = false;
@@ -189,9 +242,10 @@
   }
 
   // New/removed/changed <style>, <link> and <source> elements.
-  const isStyleNode = (n) => n.nodeName === 'STYLE' || n.nodeName === 'LINK' || n.nodeName === 'SOURCE';
+  const isStyleNode = (n) =>
+    n.nodeName === 'STYLE' || n.nodeName === 'LINK' || n.nodeName === 'SOURCE' || n.nodeName === 'META';
   const containsStyleNode = (n) =>
-    n.nodeType === Node.ELEMENT_NODE && (isStyleNode(n) || n.querySelector('style, link, source') !== null);
+    n.nodeType === Node.ELEMENT_NODE && (isStyleNode(n) || n.querySelector('style, link, source, meta') !== null);
 
   function onRemoved(node) {
     if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -222,7 +276,7 @@
     subtree: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ['href', 'media', 'rel', 'disabled'],
+    attributeFilter: ['href', 'media', 'rel', 'disabled', 'name', 'content'],
   };
   // <link> sheets become readable only once loaded.
   const onLoad = (e) => {
